@@ -1,0 +1,152 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import Badge from "@/components/badge";
+import ReserveSection from "@/components/reserve-section";
+import { getEventBySlug, getMyReservation, getPaymentForReservation, getOrganizerName } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { formatDate, formatKES, startOfToday } from "@/lib/format";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const event = await getEventBySlug(slug);
+  return { title: event?.title ?? "Event" };
+}
+
+export default async function EventPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const event = await getEventBySlug(slug);
+  if (!event || event.status === "draft") notFound();
+
+  const user = await getCurrentUser();
+  if (event.visibility === "members" && !user) {
+    redirect(`/login?next=${encodeURIComponent(`/events/${slug}`)}`);
+  }
+
+  const organizer = await getOrganizerName(event.organizerId);
+  const reservationDoc = user ? await getMyReservation(event._id.toString(), user.id) : null;
+  const paymentDoc = reservationDoc
+    ? await getPaymentForReservation(reservationDoc._id.toString())
+    : null;
+
+  const now = new Date();
+  const isPast = new Date(event.date) < startOfToday();
+  const reservationsOpen =
+    event.status === "published" && new Date(event.reservationDeadline) > now && !isPast;
+  const isFull = event.confirmedCount >= event.capacity;
+  const remaining = Math.max(0, event.capacity - event.confirmedCount);
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10">
+      <div className="grid gap-8 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <div className="overflow-hidden rounded-2xl bg-orange-100">
+            {event.coverImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={event.coverImage} alt="" className="h-64 w-full object-cover" />
+            ) : (
+              <div className="flex h-64 items-center justify-center text-6xl">🔥</div>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Badge tone="orange">{event.category}</Badge>
+            {event.status === "cancelled" && <Badge tone="red">Cancelled</Badge>}
+            {isPast && <Badge tone="zinc">Past event</Badge>}
+            {!isPast && isFull && <Badge tone="red">Full · waitlist open</Badge>}
+            {event.visibility === "members" && <Badge tone="blue">Members only</Badge>}
+          </div>
+
+          <h1 className="mt-3 text-3xl font-bold">{event.title}</h1>
+
+          <dl className="mt-4 grid gap-3 rounded-2xl border border-orange-100 bg-white p-5 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-zinc-500">Date</dt>
+              <dd className="font-medium">
+                {formatDate(event.date)}
+                {event.startTime && ` · ${event.startTime}`}
+                {event.endTime && `–${event.endTime}`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Venue</dt>
+              <dd className="font-medium">
+                {event.venue}
+                {event.location ? `, ${event.location}` : ""}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Contribution</dt>
+              <dd className="font-medium">{formatKES(event.contributionAmount)}</dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Spots</dt>
+              <dd className="font-medium">
+                {event.confirmedCount}/{event.capacity} reserved
+                {event.waitlistCount > 0 && ` · ${event.waitlistCount} waitlisted`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Reservation deadline</dt>
+              <dd className="font-medium">{formatDate(event.reservationDeadline)}</dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500">Organized by</dt>
+              <dd className="font-medium">{organizer}</dd>
+            </div>
+          </dl>
+
+          {event.description && (
+            <div className="mt-6 whitespace-pre-line text-[15px] leading-relaxed text-zinc-700">
+              {event.description}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <ReserveSection
+            eventId={event._id.toString()}
+            signedIn={!!user}
+            reservationsOpen={reservationsOpen}
+            isFull={isFull}
+            isPast={isPast}
+            contributionAmount={event.contributionAmount}
+            reservation={
+              reservationDoc && reservationDoc.status !== "cancelled"
+                ? {
+                    id: reservationDoc._id.toString(),
+                    status: reservationDoc.status,
+                    waitlistPosition: reservationDoc.waitlistPosition,
+                  }
+                : null
+            }
+            payment={
+              paymentDoc
+                ? {
+                    status: paymentDoc.status,
+                    mpesaCode: paymentDoc.mpesaCode,
+                    rejectionReason: paymentDoc.rejectionReason,
+                  }
+                : null
+            }
+          />
+          {user?.role === "admin" && (
+            <a
+              href={`/admin/events/${event._id.toString()}/edit`}
+              className="mt-4 block text-center text-sm text-orange-700 hover:underline"
+            >
+              Edit this event (admin)
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
