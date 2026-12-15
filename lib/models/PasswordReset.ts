@@ -1,4 +1,4 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
 const passwordResetSchema = new Schema(
   {
@@ -16,5 +16,9 @@ export type PasswordResetDoc = InferSchemaType<typeof passwordResetSchema> & {
   _id: mongoose.Types.ObjectId;
 };
 
-export default (mongoose.models.PasswordReset as Model<PasswordResetDoc>) ||
-  mongoose.model<PasswordResetDoc>("PasswordReset", passwordResetSchema);
+// Re-register during development so schema edits hot-reload correctly.
+if (process.env.NODE_ENV !== "production" && mongoose.models.PasswordReset) {
+  delete mongoose.models.PasswordReset;
+}
+
+export default mongoose.model<PasswordResetDoc>("PasswordReset", passwordResetSchema);

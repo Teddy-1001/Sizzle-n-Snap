@@ -17,6 +17,9 @@ export default async function SiteHeader() {
           </Link>
           {session ? (
             <>
+              <Link href="/events/new" className="rounded-lg px-3 py-2 text-orange-700 hover:bg-orange-50">
+                + Host
+              </Link>
               <Link href="/dashboard" className="rounded-lg px-3 py-2 hover:bg-orange-50">
                 Dashboard
               </Link>

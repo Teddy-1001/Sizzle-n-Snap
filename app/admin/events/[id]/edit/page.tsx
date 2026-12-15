@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import EventForm from "@/components/event-form";
 import EventStatusButtons from "@/components/event-status-buttons";
+import { uploadConfigured } from "@/lib/upload";
 import { connectDB } from "@/lib/db";
 import Event from "@/lib/models/Event";
 import { listEventReservations } from "@/lib/actions/admin";
@@ -26,6 +27,8 @@ export default async function EditEventPage({
       <div>
         <h2 className="mb-4 font-semibold">Edit: {event.title}</h2>
         <EventForm
+          mode="admin"
+          uploadEnabled={uploadConfigured()}
           event={{
             id: event._id.toString(),
             title: event.title,

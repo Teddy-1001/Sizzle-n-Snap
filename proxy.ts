@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyToken, COOKIE_NAME } from "@/lib/auth/token";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/profile", "/admin"];
+const PROTECTED_PREFIXES = ["/dashboard", "/profile", "/admin", "/events/new"];
 const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
 /**

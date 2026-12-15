@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Badge from "@/components/badge";
 import ReserveSection from "@/components/reserve-section";
-import { getEventBySlug, getMyReservation, getPaymentForReservation, getOrganizerName } from "@/lib/queries";
+import {
+  getEventBySlug,
+  getMyReservation,
+  getPaymentForReservation,
+  getOrganizerName,
+  getEventAttendees,
+} from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { formatDate, formatKES, startOfToday } from "@/lib/format";
 
@@ -23,9 +29,16 @@ export default async function EventPage({
 }) {
   const { slug } = await params;
   const event = await getEventBySlug(slug);
-  if (!event || event.status === "draft") notFound();
-
   const user = await getCurrentUser();
+  if (!event) notFound();
+
+  const isOrganizer = !!user && event.organizerId.toString() === user.id;
+  const isAdmin = user?.role === "admin";
+
+  // Unpublished events are only visible to their organizer and admins.
+  if (["draft", "pending", "rejected"].includes(event.status) && !isOrganizer && !isAdmin) {
+    notFound();
+  }
   if (event.visibility === "members" && !user) {
     redirect(`/login?next=${encodeURIComponent(`/events/${slug}`)}`);
   }
@@ -35,6 +48,7 @@ export default async function EventPage({
   const paymentDoc = reservationDoc
     ? await getPaymentForReservation(reservationDoc._id.toString())
     : null;
+  const attendees = isOrganizer || isAdmin ? await getEventAttendees(event._id.toString()) : null;
 
   const now = new Date();
   const isPast = new Date(event.date) < startOfToday();
@@ -45,6 +59,17 @@ export default async function EventPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      {event.status === "pending" && (
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-800">
+          This hangout is awaiting review by an organizer — it isn&apos;t public yet.
+        </div>
+      )}
+      {event.status === "rejected" && (
+        <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
+          This submission was rejected.
+          {event.reviewNote ? ` Reason: ${event.reviewNote}` : ""}
+        </div>
+      )}
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <div className="overflow-hidden rounded-2xl bg-orange-100">
@@ -62,6 +87,7 @@ export default async function EventPage({
             {isPast && <Badge tone="zinc">Past event</Badge>}
             {!isPast && isFull && <Badge tone="red">Full · waitlist open</Badge>}
             {event.visibility === "members" && <Badge tone="blue">Members only</Badge>}
+            {isOrganizer && <Badge tone="blue">Your event</Badge>}
           </div>
 
           <h1 className="mt-3 text-3xl font-bold">{event.title}</h1>
@@ -108,6 +134,45 @@ export default async function EventPage({
               {event.description}
             </div>
           )}
+
+          {attendees && (
+            <section className="mt-8">
+              <h2 className="mb-3 font-semibold">
+                Attendees ({attendees.filter((a) => a.status === "confirmed").length})
+              </h2>
+              <div className="space-y-2">
+                {attendees.length === 0 && (
+                  <p className="rounded-2xl border border-dashed border-orange-200 p-6 text-center text-sm text-zinc-500">
+                    No one has reserved yet.
+                  </p>
+                )}
+                {attendees.map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center justify-between rounded-xl border border-orange-100 bg-white px-4 py-2.5 text-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-orange-100 font-semibold text-orange-700">
+                        {a.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={a.avatarUrl} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          a.name.charAt(0).toUpperCase()
+                        )}
+                      </span>
+                      <span>
+                        <span className="font-medium">{a.name}</span>
+                        <span className="ml-2 text-xs text-zinc-500">@{a.username}</span>
+                      </span>
+                    </div>
+                    <Badge tone={a.status === "confirmed" ? "green" : "amber"}>
+                      {a.status === "waitlisted" ? `#${a.waitlistPosition}` : a.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <div>
@@ -137,7 +202,7 @@ export default async function EventPage({
                 : null
             }
           />
-          {user?.role === "admin" && (
+          {isAdmin && (
             <a
               href={`/admin/events/${event._id.toString()}/edit`}
               className="mt-4 block text-center text-sm text-orange-700 hover:underline"

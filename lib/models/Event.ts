@@ -1,4 +1,4 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import mongoose, { Schema, type InferSchemaType } from "mongoose";
 import { EVENT_CATEGORIES, EVENT_STATUSES } from "../constants.ts";
 
 const eventSchema = new Schema(
@@ -17,7 +17,9 @@ const eventSchema = new Schema(
     capacity: { type: Number, required: true, min: 1 },
     reservationDeadline: { type: Date, required: true },
     organizerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    status: { type: String, enum: EVENT_STATUSES, default: "published", index: true },
+    status: { type: String, enum: EVENT_STATUSES, default: "pending", index: true },
+    // Set by an admin when a member-submitted event is rejected.
+    reviewNote: { type: String, default: "", maxlength: 300 },
     visibility: { type: String, enum: ["public", "members"], default: "public" },
     // Denormalized counters — mutated only via atomic updates.
     confirmedCount: { type: Number, default: 0, min: 0 },
@@ -33,5 +35,9 @@ export type EventDoc = InferSchemaType<typeof eventSchema> & {
   _id: mongoose.Types.ObjectId;
 };
 
-export default (mongoose.models.Event as Model<EventDoc>) ||
-  mongoose.model<EventDoc>("Event", eventSchema);
+// Re-register during development so schema edits hot-reload correctly.
+if (process.env.NODE_ENV !== "production" && mongoose.models.Event) {
+  delete mongoose.models.Event;
+}
+
+export default mongoose.model<EventDoc>("Event", eventSchema);

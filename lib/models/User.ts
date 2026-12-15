@@ -1,4 +1,4 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import mongoose, { Schema, type InferSchemaType } from "mongoose";
 import { USER_ROLES } from "../constants.ts";
 
 const userSchema = new Schema(
@@ -31,5 +31,9 @@ export type UserDoc = InferSchemaType<typeof userSchema> & {
   _id: mongoose.Types.ObjectId;
 };
 
-export default (mongoose.models.User as Model<UserDoc>) ||
-  mongoose.model<UserDoc>("User", userSchema);
+// Re-register during development so schema edits hot-reload correctly.
+if (process.env.NODE_ENV !== "production" && mongoose.models.User) {
+  delete mongoose.models.User;
+}
+
+export default mongoose.model<UserDoc>("User", userSchema);

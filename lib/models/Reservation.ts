@@ -1,4 +1,4 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import mongoose, { Schema, type InferSchemaType } from "mongoose";
 import { RESERVATION_STATUSES } from "../constants.ts";
 
 const reservationSchema = new Schema(
@@ -22,5 +22,9 @@ export type ReservationDoc = InferSchemaType<typeof reservationSchema> & {
   _id: mongoose.Types.ObjectId;
 };
 
-export default (mongoose.models.Reservation as Model<ReservationDoc>) ||
-  mongoose.model<ReservationDoc>("Reservation", reservationSchema);
+// Re-register during development so schema edits hot-reload correctly.
+if (process.env.NODE_ENV !== "production" && mongoose.models.Reservation) {
+  delete mongoose.models.Reservation;
+}
+
+export default mongoose.model<ReservationDoc>("Reservation", reservationSchema);

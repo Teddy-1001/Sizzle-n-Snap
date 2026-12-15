@@ -3,7 +3,11 @@ import Link from "next/link";
 import Badge from "@/components/badge";
 import { MpesaForm, CancelButton } from "@/components/reserve-actions";
 import { requireUser } from "@/lib/auth/dal";
-import { getMyReservations, type DashboardReservation } from "@/lib/queries";
+import {
+  getMyReservations,
+  getMyEvents,
+  type DashboardReservation,
+} from "@/lib/queries";
 import { formatDate, formatKES, daysUntil, startOfToday } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -30,7 +34,10 @@ function Row({ r, children }: { r: DashboardReservation; children?: React.ReactN
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
-  const reservations = await getMyReservations(user.id);
+  const [reservations, myEvents] = await Promise.all([
+    getMyReservations(user.id),
+    getMyEvents(user.id),
+  ]);
 
   const upcoming = reservations.filter(
     (r) =>
@@ -144,6 +151,58 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
+
+      <section className="mt-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Hangouts I&apos;m hosting</h2>
+          <Link href="/events/new" className="text-sm font-medium text-orange-700 hover:underline">
+            + Submit a hangout
+          </Link>
+        </div>
+        {myEvents.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-orange-200 p-8 text-center text-sm text-zinc-500">
+            You haven&apos;t hosted anything yet.{" "}
+            <Link href="/events/new" className="text-orange-700 hover:underline">
+              Submit your first hangout
+            </Link>{" "}
+            — an organizer reviews it before it goes live.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {myEvents.map((e) => (
+              <div
+                key={e.id}
+                className="flex flex-col gap-2 rounded-2xl border border-orange-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <Link href={`/events/${e.slug}`} className="font-medium hover:text-orange-700">
+                    {e.title}
+                  </Link>
+                  <p className="text-sm text-zinc-500">
+                    {formatDate(e.date)} · {e.confirmedCount}/{e.capacity} reserved
+                  </p>
+                  {e.status === "rejected" && e.reviewNote && (
+                    <p className="mt-1 text-sm text-red-600">Rejected: {e.reviewNote}</p>
+                  )}
+                </div>
+                <Badge
+                  tone={
+                    e.status === "published"
+                      ? "green"
+                      : e.status === "pending"
+                        ? "amber"
+                        : e.status === "rejected" || e.status === "cancelled"
+                          ? "red"
+                          : "zinc"
+                  }
+                >
+                  {e.status === "pending" ? "Awaiting review" : e.status}
+                </Badge>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {past.length > 0 && (
         <section className="mt-8">

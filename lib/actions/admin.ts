@@ -121,6 +121,41 @@ export async function setEventStatus(
   return { ok: true, message: `Event marked ${status}` };
 }
 
+/** Approve a member-submitted event so it becomes visible and reservable. */
+export async function approveEvent(eventId: string): Promise<ActionResult> {
+  await requireAdmin();
+  await connectDB();
+  const event = await Event.findOneAndUpdate(
+    { _id: eventId, status: "pending" },
+    { status: "published", reviewNote: "" },
+    { returnDocument: "after" }
+  );
+  if (!event) return { ok: false, error: "Event not found or already reviewed." };
+  revalidatePath("/admin/events");
+  revalidatePath("/events");
+  return { ok: true, message: `"${event.title}" published` };
+}
+
+/** Reject a member-submitted event with a note the organizer can see. */
+export async function rejectEvent(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  await requireAdmin();
+  const eventId = String(formData.get("eventId") ?? "");
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300);
+
+  await connectDB();
+  const event = await Event.findOneAndUpdate(
+    { _id: eventId, status: "pending" },
+    { status: "rejected", reviewNote: note },
+    { returnDocument: "after" }
+  );
+  if (!event) return { ok: false, error: "Event not found or already reviewed." };
+  revalidatePath("/admin/events");
+  return { ok: true, message: `"${event.title}" rejected` };
+}
+
 /** Admin-side reservation listing for an event (foundation for the admin dashboard). */
 export async function listEventReservations(eventId: string) {
   await requireAdmin();

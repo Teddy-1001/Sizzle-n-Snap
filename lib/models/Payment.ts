@@ -1,4 +1,4 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import mongoose, { Schema, type InferSchemaType } from "mongoose";
 import { PAYMENT_STATUSES } from "../constants.ts";
 
 const paymentSchema = new Schema(
@@ -37,5 +37,9 @@ export type PaymentDoc = InferSchemaType<typeof paymentSchema> & {
   _id: mongoose.Types.ObjectId;
 };
 
-export default (mongoose.models.Payment as Model<PaymentDoc>) ||
-  mongoose.model<PaymentDoc>("Payment", paymentSchema);
+// Re-register during development so schema edits hot-reload correctly.
+if (process.env.NODE_ENV !== "production" && mongoose.models.Payment) {
+  delete mongoose.models.Payment;
+}
+
+export default mongoose.model<PaymentDoc>("Payment", paymentSchema);

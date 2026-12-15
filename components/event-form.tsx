@@ -2,7 +2,9 @@
 
 import { useActionState } from "react";
 import { createEvent, updateEvent } from "@/lib/actions/admin";
+import { submitEvent } from "@/lib/actions/events";
 import { EVENT_CATEGORIES } from "@/lib/constants";
+import CoverUpload from "@/components/cover-upload";
 
 const input =
   "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200";
@@ -14,7 +16,12 @@ function toDateInput(d?: string | Date) {
 
 export default function EventForm({
   event,
+  mode = "admin",
+  uploadEnabled = false,
 }: {
+  /** mode: "admin" publishes immediately; "member" submits for admin review. */
+  mode?: "member" | "admin";
+  uploadEnabled?: boolean;
   event?: {
     id: string;
     title: string;
@@ -32,7 +39,7 @@ export default function EventForm({
     visibility: string;
   };
 }) {
-  const action = event ? updateEvent : createEvent;
+  const action = event ? updateEvent : mode === "admin" ? createEvent : submitEvent;
   const [state, formAction, pending] = useActionState(action, { ok: false } as {
     ok: boolean;
     error?: string;
@@ -56,16 +63,7 @@ export default function EventForm({
           placeholder="What's the vibe? What should people bring?"
         />
       </label>
-      <label className="block text-sm font-medium">
-        Cover image URL
-        <input
-          name="coverImage"
-          type="url"
-          defaultValue={event?.coverImage}
-          placeholder="https://…"
-          className={input}
-        />
-      </label>
+      <CoverUpload defaultValue={event?.coverImage} uploadEnabled={uploadEnabled} />
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium">
           Category
@@ -151,8 +149,19 @@ export default function EventForm({
         disabled={pending}
         className="rounded-full bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
       >
-        {pending ? "Saving…" : event ? "Save changes" : "Create event"}
+        {pending
+          ? "Saving…"
+          : event
+            ? "Save changes"
+            : mode === "member"
+              ? "Submit for review"
+              : "Create event"}
       </button>
+      {mode === "member" && !event && (
+        <p className="text-xs text-zinc-500">
+          Your hangout goes live once an organizer reviews and approves it.
+        </p>
+      )}
     </form>
   );
 }

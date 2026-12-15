@@ -28,6 +28,8 @@ const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(6).toString
 const bcrypt = (await import("bcryptjs")).default;
 
 let admin = await User.findOne({ email: adminEmail });
+if (!admin) admin = await User.findOne({ username: "sizzle_admin" });
+if (admin && admin.email !== adminEmail) admin.email = adminEmail;
 if (!admin) {
   admin = await User.create({
     name: "Sizzle Admin",

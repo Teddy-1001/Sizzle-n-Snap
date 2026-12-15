@@ -217,6 +217,70 @@ export async function getPendingPayments(): Promise<
   });
 }
 
+export async function getPendingEvents(): Promise<
+  Array<EventCard & { organizerName: string; createdAt: string }>
+> {
+  await connectDB();
+  const docs = await Event.find({ status: "pending" })
+    .sort({ createdAt: 1 })
+    .populate("organizerId", "name username")
+    .lean();
+  return docs.map((d) => {
+    const o = d.organizerId as unknown as { name?: string; username?: string } | null;
+    return {
+      ...toEventCard(d as LeanEvent),
+      organizerName: o?.name ?? "—",
+      createdAt: d.createdAt.toISOString(),
+    };
+  });
+}
+
+/** Events a member submitted (any review status) — for the dashboard. */
+export async function getMyEvents(userId: string): Promise<
+  Array<
+    EventCard & { reviewNote: string }
+  >
+> {
+  await connectDB();
+  const docs = await Event.find({ organizerId: userId }).sort({ createdAt: -1 }).lean();
+  return docs.map((d) => ({ ...toEventCard(d as LeanEvent), reviewNote: d.reviewNote }));
+}
+
+/** Attendee list for an event — caller must verify authorization (organizer or admin). */
+export async function getEventAttendees(eventId: string): Promise<
+  Array<{
+    id: string;
+    name: string;
+    username: string;
+    avatarUrl: string;
+    status: string;
+    waitlistPosition: number | null;
+    reservedAt: string;
+  }>
+> {
+  await connectDB();
+  const docs = await Reservation.find({ eventId, status: { $ne: "cancelled" } })
+    .sort({ createdAt: 1 })
+    .populate("userId", "name username avatarUrl")
+    .lean();
+  return docs.map((r) => {
+    const u = r.userId as unknown as {
+      name?: string;
+      username?: string;
+      avatarUrl?: string;
+    } | null;
+    return {
+      id: r._id.toString(),
+      name: u?.name ?? "—",
+      username: u?.username ?? "—",
+      avatarUrl: u?.avatarUrl ?? "",
+      status: r.status,
+      waitlistPosition: r.waitlistPosition ?? null,
+      reservedAt: r.reservedAt.toISOString(),
+    };
+  });
+}
+
 export async function getOrganizerName(organizerId: unknown): Promise<string> {
   await connectDB();
   const doc = await User.findById(organizerId).select("name").lean();

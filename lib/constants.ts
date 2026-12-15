@@ -11,7 +11,14 @@ export const EVENT_CATEGORIES = [
 
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
-export const EVENT_STATUSES = ["draft", "published", "cancelled", "completed"] as const;
+export const EVENT_STATUSES = [
+  "pending",
+  "published",
+  "rejected",
+  "cancelled",
+  "completed",
+  "draft",
+] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
 export const RESERVATION_STATUSES = ["confirmed", "waitlisted", "cancelled"] as const;
