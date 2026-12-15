@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSessionClaims } from "@/lib/auth/dal";
 import { logout } from "@/lib/actions/auth";
+import MobileNav from "@/components/mobile-nav";
 
 export default async function SiteHeader() {
   const session = await getSessionClaims();
@@ -11,7 +12,7 @@ export default async function SiteHeader() {
         <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
           <span className="text-lg">Sizzle<span className="text-orange-600">-n-</span>Snap</span>
         </Link>
-        <nav className="flex items-center gap-1 text-sm font-medium">
+        <nav className="hidden items-center gap-1 text-sm font-medium md:flex">
           <Link href="/events" className="rounded-lg px-3 py-2 hover:bg-orange-50">
             Hangouts
           </Link>
@@ -54,6 +55,7 @@ export default async function SiteHeader() {
             </>
           )}
         </nav>
+        <MobileNav session={session ? { name: session.name, role: session.role } : null} />
       </div>
     </header>
   );
